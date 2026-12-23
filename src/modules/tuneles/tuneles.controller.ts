@@ -55,7 +55,7 @@ export class TunelesController {
 
   @Get(':id')
   async getOne(@Param('id') id: string) {
-    const tunel = await this.svc.mustFindById(id, { strictTenant: true });
+    const tunel = await this.svc.getTunel(id);
     return ok(tunel);
   }
 
@@ -76,6 +76,7 @@ export class TunelesController {
         nombre: tunel.nombre,
         establecimiento_id: tunel.establecimiento_id,
         capacidad_maxima: tunel.capacidad_maxima,
+        producto_ids: tunel.productos.map((p) => p.id),
       },
     });
     this.logger.info(payload, 'admin_audit');
@@ -102,7 +103,12 @@ export class TunelesController {
     @Body() dto: UpdateTunelDto,
     @Req() req: AuthRequest,
   ) {
-    const ALLOWED = new Set(['nombre', 'capacidad_maxima', 'activo']);
+    const ALLOWED = new Set([
+      'nombre',
+      'capacidad_maxima',
+      'activo',
+      'producto_ids',
+    ]);
     if (
       Object.keys((req.body as Record<string, unknown>) ?? {}).some(
         (k) => !ALLOWED.has(k),
@@ -110,7 +116,8 @@ export class TunelesController {
     ) {
       throw new AppError({
         code: ErrorCodes.TUNEL_FIELD_IMMUTABLE,
-        message: 'Solo se pueden modificar nombre, capacidad_maxima y activo',
+        message:
+          'Solo se pueden modificar nombre, capacidad_maxima, activo y producto_ids',
         status: 400,
       });
     }
@@ -123,7 +130,13 @@ export class TunelesController {
       actorEmail: req.user?.email,
       action: AUDIT.UPDATED,
       entity: 'tunel',
-      extra: { tunelId: id, fields: Object.keys(dto) },
+      extra: {
+        tunelId: id,
+        fields: Object.keys(req.body ?? {}),
+        ...(dto.producto_ids !== undefined && {
+          producto_ids: updated.productos.map((p) => p.id),
+        }),
+      },
     });
     this.logger.info(payload, 'admin_audit');
     await this.audit.write('admin', {

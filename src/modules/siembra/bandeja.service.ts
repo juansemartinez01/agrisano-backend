@@ -163,6 +163,16 @@ export class BandejaService extends BaseCrudTenantService<Bandeja> {
               estadoTerminal: BandejaEstado.DESCARTADA,
             });
           }
+          // El producto vive en el lote de semilla, no en la bandeja. Un lote
+          // dado de baja no cambia que producto tiene la bandeja.
+          if (q.producto_ids) {
+            qb.andWhere(
+              `EXISTS (SELECT 1 FROM lotes ls
+                        WHERE ls.id = ${alias}.lote_semilla_id
+                          AND ls.producto_id = ANY(:productoIds::uuid[]))`,
+              { productoIds: q.producto_ids },
+            );
+          }
         },
       },
     );

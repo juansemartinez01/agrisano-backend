@@ -1033,6 +1033,7 @@ Query params:
 | `establecimiento_id` | uuid | No | - | Filtra por establecimiento |
 | `siembra_id` | uuid | No | - | Filtra por siembra |
 | `lote_semilla_id` | uuid | No | - | Filtra por lote de semilla |
+| `producto_ids` | uuid[] | No | - | Filtra por uno o varios productos, separados por coma |
 | `estado` | string | No | `en_nursery` | `cooling_period`, `en_nursery` o `trasplantada` |
 | `sortBy` | string | No | `created_at` | `fecha_entrada_nursery` o `created_at` |
 | `sortOrder` | string | No | `DESC` | `ASC` o `DESC` |
