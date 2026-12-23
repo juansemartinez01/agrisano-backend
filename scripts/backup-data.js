@@ -43,6 +43,7 @@ const TABLES = [
   'lotes_packing',
   'lotes_packing_categorias',
   'tareas',
+  'reporte_envios',
   'audit_logs',
 ];
 

@@ -33,6 +33,7 @@ import { PackingModule } from './modules/packing/packing.module';
 import { TrazabilidadModule } from './modules/trazabilidad/trazabilidad.module';
 import { TareasModule } from './modules/tareas/tareas.module';
 import { ReversionesModule } from './modules/reversiones/reversiones.module';
+import { ReportesModule } from './modules/reportes/reportes.module';
 
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ObservabilityModule } from './infra/observability/observability.module';
@@ -82,6 +83,7 @@ import { ObservabilityModule } from './infra/observability/observability.module'
     TrazabilidadModule,
     TareasModule,
     ReversionesModule,
+    ReportesModule,
     ObservabilityModule,
   ],
   controllers: [AppController],
