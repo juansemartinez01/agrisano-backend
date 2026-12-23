@@ -21,6 +21,7 @@ import { ErrorCodes } from 'src/common/errors/error-codes';
 import { ok, page } from 'src/common/http/api-response';
 import { clampPagination } from 'src/common/query/query-utils';
 import type { JwtPayload } from 'src/modules/auth/types/jwt-payload.type';
+import type { Mesa } from './entities/mesa.entity';
 import { MesasService } from './mesas.service';
 import { CreateMesaDto } from './dto/create-mesa.dto';
 import { UpdateMesaDto } from './dto/update-mesa.dto';
@@ -52,7 +53,8 @@ export class MesasController {
     const tenantId = req.tenantId ?? '';
     const { page: p, limit } = clampPagination(q.page, q.limit, 200);
     const r = await this.svc.listMesas(q, tenantId);
-    return page(r.items, p, limit, r.total);
+    const items = await this.svc.conDiasDesdeTrasplante(r.items, tenantId);
+    return page(items, p, limit, r.total);
   }
 
   // ──────────────────────────────────────────────────────────────────────
@@ -62,7 +64,7 @@ export class MesasController {
   async getByQr(@Param('codigoQr') codigoQr: string, @Req() req: AuthRequest) {
     const tenantId = req.tenantId ?? '';
     const mesa = await this.svc.getMesaByQr(codigoQr, tenantId);
-    return ok(mesa);
+    return ok(await this.conDias(mesa, tenantId));
   }
 
   // ──────────────────────────────────────────────────────────────────────
@@ -72,7 +74,7 @@ export class MesasController {
   async getOne(@Param('id') id: string, @Req() req: AuthRequest) {
     const tenantId = req.tenantId ?? '';
     const mesa = await this.svc.getMesaById(id, tenantId);
-    return ok(mesa);
+    return ok(await this.conDias(mesa, tenantId));
   }
 
   // ──────────────────────────────────────────────────────────────────────
@@ -82,10 +84,10 @@ export class MesasController {
   @Post('mesas')
   @HttpCode(HttpStatus.CREATED)
   async create(@Body() dto: CreateMesaDto, @Req() req: AuthRequest) {
+    const tenantId = req.tenantId ?? '';
     const userId = req.user?.sub;
     const mesa = await this.svc.createMesa(dto, userId);
-
-    return ok(mesa);
+    return ok(await this.conDias(mesa, tenantId));
   }
 
   // ──────────────────────────────────────────────────────────────────────
@@ -110,7 +112,7 @@ export class MesasController {
 
     const tenantId = req.tenantId ?? '';
     const mesa = await this.svc.updateMesa(id, dto, tenantId);
-    return ok(mesa);
+    return ok(await this.conDias(mesa, tenantId));
   }
 
   // ──────────────────────────────────────────────────────────────────────
@@ -145,7 +147,7 @@ export class MesasController {
       email: req.user?.email,
       userId: req.user?.sub,
     }, tenantId);
-    return ok(mesa);
+    return ok(await this.conDias(mesa, tenantId));
   }
 
   // ──────────────────────────────────────────────────────────────────────
@@ -163,7 +165,7 @@ export class MesasController {
       email: req.user?.email,
       userId: req.user?.sub,
     }, tenantId);
-    return ok(mesa);
+    return ok(await this.conDias(mesa, tenantId));
   }
 
   // ──────────────────────────────────────────────────────────────────────
@@ -193,6 +195,14 @@ export class MesasController {
     const tenantId = req.tenantId ?? '';
     const { page: p, limit } = clampPagination(q.page, q.limit, 200);
     const r = await this.svc.getMesasByTunel(tunel_id, q, tenantId);
-    return page(r.items, p, limit, r.total);
+    const items = await this.svc.conDiasDesdeTrasplante(r.items, tenantId);
+    return page(items, p, limit, r.total);
+  }
+
+  // Todas las respuestas que devuelven una mesa llevan dias_desde_trasplante,
+  // también las de escritura: el front reemplaza su copia con lo que recibe.
+  private async conDias<T extends Mesa>(mesa: T, tenantId: string) {
+    const [r] = await this.svc.conDiasDesdeTrasplante([mesa], tenantId);
+    return r;
   }
 }

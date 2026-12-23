@@ -246,6 +246,7 @@ type Mesa = {
   posicion_actual: number | null;
   estado: MesaEstado;
   fecha_ultimo_trasplante: string | null;
+  dias_desde_trasplante: number | null; // calculado, solo lectura
   plantas_estimadas: number;
   carencia_hasta: string | null;
   activo: boolean;
@@ -268,6 +269,7 @@ Notas:
 - `plantas_estimadas` por defecto es `450` si no se envia.
 - `activo` es un flag editable, independiente de `estado`.
 - `carencia_hasta` (fecha) no es editable por el frontend: la setea automaticamente el modulo de aplicaciones quimicas cuando el quimico aplicado tiene `withholding_period_dias > 0`. Indica hasta que fecha la mesa esta en periodo de carencia.
+- `dias_desde_trasplante` lo calcula el backend en cada respuesta: dias de calendario en hora de Sydney (`Australia/Sydney`), con el dia del trasplante como `0`. Es `null` si la mesa no tiene un trasplante vigente (cosechada, de baja, sin posicion o nunca trasplantada) o si el ultimo es el de la carga inicial INIT. No se envia en `POST` ni `PATCH`. Ver `handoff-frontend-dias-desde-trasplante.md`.
 
 ### Historial de mesa
 
@@ -400,6 +402,7 @@ Respuesta `200`:
       "posicion_actual": 1,
       "estado": "activa",
       "fecha_ultimo_trasplante": null,
+      "dias_desde_trasplante": null,
       "plantas_estimadas": 450,
       "activo": true,
       "created_at": "2026-06-05T19:03:01.913Z",
@@ -458,6 +461,7 @@ Respuesta `201`:
     "posicion_actual": 1,
     "estado": "activa",
     "fecha_ultimo_trasplante": null,
+    "dias_desde_trasplante": null,
     "plantas_estimadas": 450,
     "activo": true,
     "created_at": "2026-06-05T19:03:01.913Z",
@@ -503,6 +507,7 @@ Respuesta `200`:
     "posicion_actual": 1,
     "estado": "activa",
     "fecha_ultimo_trasplante": null,
+    "dias_desde_trasplante": null,
     "plantas_estimadas": 450,
     "activo": true,
     "tunel": {
@@ -547,6 +552,7 @@ Respuesta `200`:
     "estado": "activa",
     "posicion_actual": 1,
     "plantas_estimadas": 450,
+    "dias_desde_trasplante": 12,
     "activo": true,
     "tunel": {
       "nombre": "Tunel Norte",
@@ -600,6 +606,7 @@ Respuesta `200`:
   "data": {
     "id": "1d64fcbb-47d4-4e9b-81e4-5ddf9f9650b5",
     "plantas_estimadas": 500,
+    "dias_desde_trasplante": 12,
     "activo": true,
     "estado": "activa",
     "updated_at": "2026-06-05T20:10:00.000Z"
@@ -825,6 +832,7 @@ Respuesta `200`:
       "posicion_actual": 1,
       "estado": "activa",
       "plantas_estimadas": 450,
+      "dias_desde_trasplante": 12,
       "activo": true
     }
   ]
