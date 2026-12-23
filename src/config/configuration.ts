@@ -89,6 +89,28 @@ export default () => ({
     },
   },
   // ==========================
+  // Reporte semanal de nursery
+  // ==========================
+  nurseryReport: {
+    enabled:
+      String(process.env.NURSERY_REPORT_ENABLED ?? 'false')
+        .trim()
+        .toLowerCase() === 'true',
+    day: (process.env.NURSERY_REPORT_DAY?.trim() || 'monday').toLowerCase(),
+    time: process.env.NURSERY_REPORT_TIME?.trim() || '07:00',
+    to: (process.env.NURSERY_REPORT_TO ?? '')
+      .split(',')
+      .map((x) => x.trim())
+      .filter(Boolean),
+    from: process.env.NURSERY_REPORT_FROM?.trim() || null,
+    apiKey: process.env.RESEND_API_KEY?.trim() || null,
+    tenantId:
+      process.env.NURSERY_REPORT_TENANT_ID?.trim() ||
+      process.env.SEED_TENANT_ID?.trim() ||
+      null,
+  },
+
+  // ==========================
   // Files
   // ==========================
   files: {
