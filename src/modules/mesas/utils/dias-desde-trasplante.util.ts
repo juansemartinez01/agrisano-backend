@@ -24,6 +24,11 @@ const formatoDia = new Intl.DateTimeFormat('en-CA', {
   day: '2-digit',
 });
 
+/** Día de calendario ('YYYY-MM-DD') de un instante, en hora del invernadero. */
+export function diaInvernadero(instante: Date): string {
+  return formatoDia.format(instante);
+}
+
 type MesaContable = Pick<
   Mesa,
   'estado' | 'posicion_actual' | 'fecha_ultimo_trasplante'
@@ -52,6 +57,6 @@ export function calcularDiasDesdeTrasplante(
   fechaTrasplante: Date,
   ahora: Date,
 ): number {
-  const dia = (d: Date) => Date.parse(formatoDia.format(d));
+  const dia = (d: Date) => Date.parse(diaInvernadero(d));
   return Math.max(0, (dia(ahora) - dia(fechaTrasplante)) / MS_POR_DIA);
 }

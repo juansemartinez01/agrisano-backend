@@ -119,6 +119,8 @@ export interface NurseryTray {
   id: string;
   codigo: string | null;
   estado: string | null;
+  /** Ya no existe en el bache; figura porque la aplicación la incluyó. */
+  eliminada: boolean;
 }
 
 export interface NurserySeedingGroup {
@@ -200,6 +202,7 @@ export interface NurseryTargetRaw {
   bandeja_id: string;
   bandeja_codigo: string | null;
   bandeja_estado: string | null;
+  bandeja_eliminada: boolean;
   siembra_id: string | null;
   siembra_created_at: Date | null;
   lote_semilla_id: string | null;
