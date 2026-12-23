@@ -1,4 +1,16 @@
-import { IsString, IsNotEmpty, IsOptional, IsBoolean, MaxLength, IsInt, Min } from 'class-validator';
+import {
+  IsString,
+  IsNotEmpty,
+  IsOptional,
+  IsBoolean,
+  MaxLength,
+  IsInt,
+  Min,
+  IsUUID,
+  IsArray,
+  ArrayMaxSize,
+  ValidateIf,
+} from 'class-validator';
 
 export class UpdateTunelDto {
   @IsOptional()
@@ -15,4 +27,12 @@ export class UpdateTunelDto {
   @IsOptional()
   @IsBoolean()
   activo?: boolean;
+
+  // Productos permitidos: lista completa. [] = cualquier producto.
+  // ValidateIf y no IsOptional: null no es un valor valido.
+  @ValidateIf((_, v) => v !== undefined)
+  @IsArray()
+  @ArrayMaxSize(200)
+  @IsUUID(undefined, { each: true })
+  producto_ids?: string[];
 }

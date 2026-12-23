@@ -87,7 +87,7 @@ export class ProductosService extends BaseCrudTenantService<Producto> {
   async deleteProducto(id: string): Promise<void> {
     await this.mustFindById(id, { strictTenant: true });
 
-    const [variedades, lotes, cosechas] = await Promise.all([
+    const [variedades, lotes, cosechas, tuneles] = await Promise.all([
       this.productoRepo.manager.query(
         `SELECT COUNT(*)::int AS cnt FROM variedades WHERE producto_id = $1 AND deleted_at IS NULL`,
         [id],
@@ -100,17 +100,26 @@ export class ProductosService extends BaseCrudTenantService<Producto> {
         `SELECT COUNT(*)::int AS cnt FROM cosechas WHERE producto_id = $1`,
         [id],
       ) as Promise<[{ cnt: number }]>,
+      // Si se borrara, un tunel exclusivo de este producto pasaria a aceptar
+      // cualquiera sin que nadie lo decida.
+      this.productoRepo.manager.query<[{ cnt: number }]>(
+        `SELECT COUNT(*)::int AS cnt FROM tunel_productos tp
+           JOIN tuneles t ON t.id = tp.tunel_id AND t.deleted_at IS NULL
+          WHERE tp.producto_id = $1`,
+        [id],
+      ),
     ]);
 
     if (
       (variedades[0]?.cnt ?? 0) > 0 ||
       (lotes[0]?.cnt ?? 0) > 0 ||
-      (cosechas[0]?.cnt ?? 0) > 0
+      (cosechas[0]?.cnt ?? 0) > 0 ||
+      (tuneles[0]?.cnt ?? 0) > 0
     ) {
       throw new AppError({
         code: ErrorCodes.PRODUCTO_REFERENCED,
         message:
-          'El producto está referenciado por variedades, lotes o cosechas y no puede ser eliminado',
+          'El producto está referenciado por variedades, lotes, cosechas o túneles y no puede ser eliminado',
         status: 409,
       });
     }

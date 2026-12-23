@@ -469,7 +469,7 @@ Errores comunes:
 4. Cargar mesas candidatas del establecimiento.
 5. Filtrar mesas trasplantables: `estado === "en_cosecha"` o `estado === "activa" && posicion_actual === null`.
 6. Cargar bandejas del establecimiento.
-7. Filtrar bandejas disponibles: `estado === "en_nursery"`.
+7. Filtrar bandejas disponibles: `estado === "en_nursery"`. Si el tunel tiene `productos` configurados, pedirlas con `GET /bandejas?producto_ids=...` (ver `handoff-frontend-productos-por-tunel.md`).
 
 ### Flujo de ejecucion
 

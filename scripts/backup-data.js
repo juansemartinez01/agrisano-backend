@@ -24,6 +24,7 @@ const TABLES = [
   'proveedores',
   'lotes',
   'tuneles',
+  'tunel_productos',
   'mesas',
   'siembras',
   'bandejas',
@@ -74,6 +75,12 @@ async function main() {
   const summary = [];
 
   for (const table of TABLES) {
+    // Permite respaldar una base que todavia no corrio la ultima migracion.
+    const existe = await client.query('SELECT to_regclass($1) AS t', [table]);
+    if (!existe.rows[0].t) {
+      summary.push(`${table}: NO EXISTE en esta base (omitida)`);
+      continue;
+    }
     const { rows, fields } = await client.query(`SELECT * FROM ${table}`);
     jsonDump[table] = rows;
     summary.push(`${table}: ${rows.length}`);

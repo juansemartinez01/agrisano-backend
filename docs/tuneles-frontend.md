@@ -15,6 +15,7 @@ Desde frontend, este modulo sirve para:
 - Consultar el detalle de un tunel.
 - Crear tuneles para un establecimiento.
 - Editar nombre, capacidad maxima y estado activo.
+- Configurar que productos admite cada tunel (ver `handoff-frontend-productos-por-tunel.md`).
 - Desactivar tuneles con `activo=false`.
 - Eliminar tuneles, si el usuario tiene permisos.
 
@@ -187,6 +188,7 @@ Codigos relevantes para frontend:
 | `401` | `AUTH_INVALID` | Token ausente, invalido o tenant mismatch |
 | `403` | `AUTH_FORBIDDEN` | El usuario no tiene rol permitido |
 | `404` | `NOT_FOUND` | Tunel o establecimiento no encontrado |
+| `404` | `PRODUCTO_NOT_FOUND` | Algun `producto_ids` no existe (`details.ids`) |
 | `409` | `TUNEL_NOMBRE_DUPLICADO` | Ya existe un tunel con ese nombre en el establecimiento |
 | `429` | `RATE_LIMITED` | Demasiadas requests |
 | `500` | `INTERNAL` | Error interno |
@@ -229,6 +231,8 @@ type Tunel = {
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+  // Productos permitidos. [] = acepta cualquier producto.
+  productos: { id: string; nombre: string; activo: boolean }[];
 };
 ```
 
@@ -244,7 +248,10 @@ Ejemplo:
   "activo": true,
   "created_at": "2026-06-05T19:03:01.913Z",
   "updated_at": "2026-06-05T19:03:01.913Z",
-  "deleted_at": null
+  "deleted_at": null,
+  "productos": [
+    { "id": "0b6f3c1e-6a55-4a51-9d0e-6f1f3f0f7c11", "nombre": "Choy Sum", "activo": true }
+  ]
 }
 ```
 
@@ -259,6 +266,7 @@ type CreateTunelDto = {
   establecimiento_id: string;
   nombre: string;
   capacidad_maxima: number;
+  producto_ids?: string[];
 };
 ```
 
@@ -267,6 +275,7 @@ Validaciones:
 - `establecimiento_id`: obligatorio, UUID.
 - `nombre`: obligatorio, string no vacio, maximo 100 caracteres.
 - `capacidad_maxima`: obligatorio, entero, minimo 1.
+- `producto_ids`: opcional, UUIDs de productos del tenant. Sin enviarlo o con `[]`, el tunel acepta cualquier producto.
 
 Ejemplo:
 
@@ -293,6 +302,7 @@ type UpdateTunelDto = {
   nombre?: string;
   capacidad_maxima?: number;
   activo?: boolean;
+  producto_ids?: string[];
 };
 ```
 
@@ -301,10 +311,11 @@ Validaciones:
 - `nombre`: opcional, string no vacio, maximo 100 caracteres.
 - `capacidad_maxima`: opcional, entero, minimo 1.
 - `activo`: opcional, boolean.
+- `producto_ids`: opcional. Es la lista completa y reemplaza a la anterior; `[]` la vacia; sin enviarlo no cambia. `null` es `400`.
 
 Importante:
 
-- Solo se pueden modificar `nombre`, `capacidad_maxima` y `activo`.
+- Solo se pueden modificar `nombre`, `capacidad_maxima`, `activo` y `producto_ids`.
 - `establecimiento_id` no se puede modificar desde `PATCH`.
 - Si se envia cualquier otro campo, responde `400 TUNEL_FIELD_IMMUTABLE`.
 
@@ -335,7 +346,7 @@ Respuesta del ejemplo invalido:
   "statusCode": 400,
   "error": {
     "code": "TUNEL_FIELD_IMMUTABLE",
-    "message": "Solo se pueden modificar nombre, capacidad_maxima y activo"
+    "message": "Solo se pueden modificar nombre, capacidad_maxima, activo y producto_ids"
   },
   "timestamp": "2026-06-05T22:00:00.000Z",
   "path": "/tuneles/9e314fed-4062-4563-913f-a66f2fbb422e"
@@ -428,7 +439,10 @@ Respuesta `200`:
       "activo": true,
       "created_at": "2026-06-05T19:03:01.913Z",
       "updated_at": "2026-06-05T19:03:01.913Z",
-      "deleted_at": null
+      "deleted_at": null,
+      "productos": [
+        { "id": "0b6f3c1e-6a55-4a51-9d0e-6f1f3f0f7c11", "nombre": "Choy Sum", "activo": true }
+      ]
     }
   ],
   "meta": {
@@ -481,7 +495,10 @@ Respuesta `200`:
     "activo": true,
     "created_at": "2026-06-05T19:03:01.913Z",
     "updated_at": "2026-06-05T19:03:01.913Z",
-    "deleted_at": null
+    "deleted_at": null,
+    "productos": [
+      { "id": "0b6f3c1e-6a55-4a51-9d0e-6f1f3f0f7c11", "nombre": "Choy Sum", "activo": true }
+    ]
   }
 }
 ```
@@ -508,7 +525,8 @@ Body:
 {
   "establecimiento_id": "1e4a93fd-8f72-4c13-b5c5-2c29bb0b5731",
   "nombre": "Tunel Norte",
-  "capacidad_maxima": 100
+  "capacidad_maxima": 100,
+  "producto_ids": ["0b6f3c1e-6a55-4a51-9d0e-6f1f3f0f7c11"]
 }
 ```
 
@@ -519,6 +537,7 @@ Campos:
 | `establecimiento_id` | uuid | Si | Debe existir en el tenant |
 | `nombre` | string | Si | No vacio, maximo 100 caracteres |
 | `capacidad_maxima` | number | Si | Entero, minimo 1 |
+| `producto_ids` | uuid[] | No | Productos permitidos; `[]` = cualquiera |
 
 Respuesta `201`:
 
@@ -534,7 +553,10 @@ Respuesta `201`:
     "activo": true,
     "created_at": "2026-06-05T19:03:01.913Z",
     "updated_at": "2026-06-05T19:03:01.913Z",
-    "deleted_at": null
+    "deleted_at": null,
+    "productos": [
+      { "id": "0b6f3c1e-6a55-4a51-9d0e-6f1f3f0f7c11", "nombre": "Choy Sum", "activo": true }
+    ]
   }
 }
 ```
@@ -605,6 +627,7 @@ Campos:
 | `nombre` | string | No | No vacio, maximo 100 caracteres |
 | `capacidad_maxima` | number | No | Entero, minimo 1 |
 | `activo` | boolean | No | `true` o `false` |
+| `producto_ids` | uuid[] | No | Lista completa; `[]` = cualquier producto |
 
 Respuesta `200`:
 
@@ -620,14 +643,17 @@ Respuesta `200`:
     "activo": true,
     "created_at": "2026-06-05T19:03:01.913Z",
     "updated_at": "2026-06-05T20:00:00.000Z",
-    "deleted_at": null
+    "deleted_at": null,
+    "productos": [
+      { "id": "0b6f3c1e-6a55-4a51-9d0e-6f1f3f0f7c11", "nombre": "Choy Sum", "activo": true }
+    ]
   }
 }
 ```
 
 Reglas importantes:
 
-- Solo se pueden modificar `nombre`, `capacidad_maxima` y `activo`.
+- Solo se pueden modificar `nombre`, `capacidad_maxima`, `activo` y `producto_ids`.
 - No se puede modificar `establecimiento_id`.
 - No se puede modificar `tenant_id`.
 - Si cambia `nombre`, se valida que no exista otro tunel con ese nombre en el mismo establecimiento.
@@ -671,7 +697,10 @@ Respuesta `200`:
     "activo": false,
     "created_at": "2026-06-05T19:03:01.913Z",
     "updated_at": "2026-06-05T20:05:00.000Z",
-    "deleted_at": null
+    "deleted_at": null,
+    "productos": [
+      { "id": "0b6f3c1e-6a55-4a51-9d0e-6f1f3f0f7c11", "nombre": "Choy Sum", "activo": true }
+    ]
   }
 }
 ```
@@ -759,7 +788,10 @@ Respuesta `200`:
       "activo": true,
       "created_at": "2026-06-05T19:03:01.913Z",
       "updated_at": "2026-06-05T19:03:01.913Z",
-      "deleted_at": null
+      "deleted_at": null,
+      "productos": [
+        { "id": "0b6f3c1e-6a55-4a51-9d0e-6f1f3f0f7c11", "nombre": "Choy Sum", "activo": true }
+      ]
     }
   ],
   "meta": {
@@ -800,7 +832,7 @@ Notas:
 ### Flujo de edicion
 
 1. Cargar detalle con `GET /tuneles/:id`.
-2. Permitir editar solo `nombre`, `capacidad_maxima` y `activo`.
+2. Permitir editar solo `nombre`, `capacidad_maxima`, `activo` y `producto_ids`.
 3. Enviar `PATCH /tuneles/:id`.
 4. Nunca incluir `establecimiento_id` ni `tenant_id`.
 5. Si `activo=false`, tratarlo como desactivacion.
