@@ -480,6 +480,7 @@ Contrato completo con ejemplos: `specs/016-enrich-aplicaciones-quimicas/contract
               id: string;
               codigo: string | null;
               estado: string | null;    // estado ACTUAL (puede ser 'trasplantada')
+              eliminada: boolean;       // ya no existe en el bache; no reenviarla al editar
             }>;
           }>;
         };

@@ -149,7 +149,7 @@ export class TrasplanteService {
         // UpdateResult), asi que el largo del resultado es siempre 2: hay que
         // mirar las filas del RETURNING.
         const [actualizadas] = (await qr.query(
-          `UPDATE bandejas SET estado = 'trasplantada', mesa_id = $1, fecha_trasplante = now(), updated_at = now() WHERE id = $2 AND tenant_id = $3 AND estado = $4 RETURNING id`,
+          `UPDATE bandejas SET estado = 'trasplantada', mesa_id = $1, fecha_trasplante = now(), updated_at = now() WHERE id = $2 AND tenant_id = $3 AND estado = $4 AND deleted_at IS NULL RETURNING id`,
           [dto.mesa_id, bandeja_id, tenantId, BandejaEstado.EN_NURSERY],
         )) as [Array<{ id: string }>, number];
 

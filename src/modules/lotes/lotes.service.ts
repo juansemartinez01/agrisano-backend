@@ -234,7 +234,7 @@ export class LotesService extends BaseCrudTenantService<Lote> {
 
     try {
       const result = (await this.loteRepo.manager.query(
-        `SELECT COUNT(*)::int AS cnt FROM bandejas WHERE lote_semilla_id = $1 OR lote_sustrato_id = $1 OR lote_vermiculita_id = $1`,
+        `SELECT COUNT(*)::int AS cnt FROM bandejas WHERE deleted_at IS NULL AND (lote_semilla_id = $1 OR lote_sustrato_id = $1 OR lote_vermiculita_id = $1)`,
         [id],
       )) as [{ cnt: number }];
 

@@ -138,7 +138,7 @@ Notas:
 - Listar y obtener siembras/bandejas no tienen decorador `@Roles`, pero siguen requiriendo JWT.
 - Crear siembra requiere `operario`, `supervisor` o `admin_global`.
 - Ingresar bandejas a nursery requiere `operario`, `supervisor` o `admin_global` (mismos roles que crear siembra).
-- Actualizar siembra solo permite modificar `observaciones` y requiere `supervisor` o `admin_global`.
+- Editar siembra (fechas, lotes, cantidad y observaciones) requiere `supervisor` o `admin_global`.
 - Eliminar siembra requiere `admin_global`.
 - El rol `admin` no habilita automaticamente las acciones de este modulo si no esta listado arriba.
 
@@ -191,13 +191,17 @@ Codigos relevantes para frontend:
 | --- | --- | --- |
 | `400` | `BAD_REQUEST` | Body o query invalida |
 | `400` | `TENANT_REQUIRED` | Falta tenant requerido |
-| `400` | `SIEMBRA_FIELD_IMMUTABLE` | Se intento modificar un campo distinto de `observaciones` |
 | `401` | `AUTH_INVALID` | Token ausente, invalido o tenant mismatch |
 | `403` | `AUTH_FORBIDDEN` | El usuario no tiene rol permitido |
 | `404` | `SIEMBRA_NOT_FOUND` | Siembra no encontrada o fuera del tenant |
 | `404` | `BANDEJA_NOT_FOUND` | Bandeja no encontrada o fuera del tenant |
 | `404` | `NOT_FOUND` | Establecimiento o lote no encontrado |
-| `409` | `SIEMBRA_HAS_TRASPLANTADAS` | No se puede eliminar una siembra con bandejas trasplantadas |
+| `409` | `SIEMBRA_HAS_TRASPLANTADAS` | Editar fechas o lotes de una siembra con bandejas trasplantadas, o eliminarla cuando ya no le queda nada sin trasplantar |
+| `409` | `SIEMBRA_HAS_DESCARTADAS` | Igual que el anterior, con bandejas descartadas |
+| `409` | `SIEMBRA_BANDEJAS_MIXTAS` | Las bandejas tienen lotes (o estados) distintos entre si y no se pueden editar en bloque |
+| `409` | `SIEMBRA_SIN_BANDEJAS_DISPONIBLES` | Cambiar la cantidad cuando ya no quedan bandejas sin trasplantar |
+| `422` | `SIEMBRA_FECHA_INVALIDA` | Fecha de siembra inexistente, futura o posterior a la entrada a nursery |
+| `422` | `SIEMBRA_FECHA_ENTRADA_INVALIDA` | Fecha de entrada inexistente, futura, anterior a la siembra o posterior a la primera aplicacion |
 | `422` | `LOTE_TIPO_INCORRECTO` | Lote de semilla/sustrato con tipo incorrecto |
 | `422` | `LOTE_ESTABLECIMIENTO_MISMATCH` | Lote de semilla/sustrato pertenece a otro establecimiento distinto al de la siembra |
 | `422` | `SIEMBRA_SIN_BANDEJAS_EN_COOLING` | La siembra no tiene bandejas en `cooling_period` para ingresar a nursery |
@@ -398,50 +402,23 @@ Reglas de negocio:
 
 ### UpdateSiembraDto
 
-Body para actualizar:
+Todos los campos son opcionales: **lo que no viene no se modifica**.
 
 ```ts
 type UpdateSiembraDto = {
-  observaciones?: string;
+  fecha?: string;                       // YYYY-MM-DD
+  fecha_entrada_nursery?: string;       // YYYY-MM-DD
+  lote_semilla_id?: string;             // uuid
+  lote_sustrato_id?: string;            // uuid
+  lote_vermiculita_id?: string | null;  // null = sin vermiculita
+  cantidad?: number;                    // entero, 1 a 5000
+  observaciones?: string | null;        // null = vaciar, max 2000
 };
 ```
 
-Validaciones:
+`cantidad` es la cantidad de bandejas **sin trasplantar ni descartar** (`cooling_period` o `en_nursery`) que tienen que quedar, no el total sembrado. En un bache sin trasplantes ambos numeros coinciden.
 
-- Solo se puede enviar `observaciones`.
-- Si se envia cualquier otro campo, el backend responde `400 SIEMBRA_FIELD_IMMUTABLE`.
-
-Ejemplo valido:
-
-```json
-{
-  "observaciones": "Observaciones actualizadas"
-}
-```
-
-Ejemplo invalido:
-
-```json
-{
-  "fecha": "2026-06-05"
-}
-```
-
-Respuesta del ejemplo invalido:
-
-```json
-{
-  "ok": false,
-  "requestId": "uuid",
-  "statusCode": 400,
-  "error": {
-    "code": "SIEMBRA_FIELD_IMMUTABLE",
-    "message": "Solo se puede modificar el campo observaciones"
-  },
-  "timestamp": "2026-06-04T22:00:00.000Z",
-  "path": "/siembras/b6a87174-056c-4d2a-b1fd-46a93d7a9763"
-}
-```
+Cualquier otro campo (`establecimiento_id`, `usuario_id`, `bandejas`, ...) responde `400 BAD_REQUEST`.
 
 ### QuerySiembrasDto
 
@@ -778,83 +755,76 @@ Errores comunes:
 - `404 SIEMBRA_NOT_FOUND`: no existe o esta fuera del tenant.
 - `401 AUTH_INVALID`: token invalido o ausente.
 
-### 10.4. Actualizar observaciones de siembra
+### 10.4. Editar siembra (bache)
 
 ```http
 PATCH /siembras/:id
 ```
 
-Roles:
+Roles: `supervisor`, `admin_global`.
 
-- `supervisor`
-- `admin_global`
-
-Path params:
-
-| Param | Tipo | Requerido | Descripcion |
-| --- | --- | --- | --- |
-| `id` | uuid | Si | ID de la siembra |
-
-Body valido:
+Body: ver `UpdateSiembraDto`. Ejemplo:
 
 ```json
 {
-  "observaciones": "Observaciones actualizadas"
+  "fecha": "2026-09-03",
+  "lote_semilla_id": "0d0f7a52-6f0a-4a55-9b37-0f4b8f3b7c11",
+  "cantidad": 110
 }
 ```
 
-Respuesta `200`:
+Respuesta `200`: la siembra completa con sus `bandejas`, igual que `GET /siembras/:id` (antes no traia `bandejas`). Usarla para refrescar la pantalla sin otro request.
 
-```json
-{
-  "ok": true,
-  "data": {
-    "id": "b6a87174-056c-4d2a-b1fd-46a93d7a9763",
-    "tenant_id": "00000000-0000-0000-0000-000000000001",
-    "establecimiento_id": "1e4a93fd-8f72-4c13-b5c5-2c29bb0b5731",
-    "fecha": "2026-06-04",
-    "observaciones": "Observaciones actualizadas",
-    "usuario_id": "e4560fcf-423c-4ebb-adc1-4d4259dadefe",
-    "created_at": "2026-06-04T22:00:00.000Z",
-    "updated_at": "2026-06-04T22:10:00.000Z",
-    "deleted_at": null
-  }
-}
-```
+Que se puede editar:
 
-Reglas importantes:
+| Campo | Bache sin trasplantadas ni descartadas | Bache con trasplantadas o descartadas |
+| --- | --- | --- |
+| `observaciones` | Si | Si |
+| `cantidad` | Si | Si, mientras quede alguna sin trasplantar |
+| `fecha`, `fecha_entrada_nursery` | Si | No, `409` |
+| lotes | Si | No, `409` |
 
-- Solo se puede modificar `observaciones`.
-- Si se envia `fecha`, `establecimiento_id`, `usuario_id`, `bandejas` o cualquier otro campo, responde `400 SIEMBRA_FIELD_IMMUTABLE`.
-- Se registra auditoria con accion `siembra_updated`.
+Reenviar un campo con el mismo valor que ya tenia no cuenta como cambio y no da error. Todo el body se aplica junto: si algo se rechaza, no cambia nada.
+
+Fechas:
+
+- Tiene que cumplirse: siembra <= entrada a nursery <= primera aplicacion quimica, y ninguna puede ser futura. "Hoy" es el dia en Australia/Sydney.
+- `fecha_entrada_nursery` solo se corrige si las bandejas ya entraron. Si estan en `cooling_period`, la fecha se informa en `POST /siembras/:id/ingresar-nursery`.
+
+Lotes: valen las mismas reglas que al crear. Las aplicaciones quimicas ya registradas pasan a mostrar el producto y los lotes corregidos. El stock de quimicos no cambia.
+
+Bajar `cantidad`:
+
+- El backend elige que bandejas quitar: primero las que tienen menos aplicaciones.
+- Las aplicaciones ya registradas conservan su cantidad de bandejas original.
+
+Subir `cantidad`:
+
+- Las bandejas nuevas copian los lotes, el estado y la entrada a nursery de las demas.
+- Heredan las aplicaciones que recibieron **todas** las demas. Esas aplicaciones van a mostrar mas bandejas.
+- Heredan la carencia mas larga del bache. Si despues se carga o edita una aplicacion sobre ellas, la carencia se recalcula solo con las aplicaciones de cada bandeja.
 
 Errores comunes:
 
-- `400 SIEMBRA_FIELD_IMMUTABLE`: body contiene campos no permitidos.
-- `404 SIEMBRA_NOT_FOUND`: no existe o esta fuera del tenant.
-- `403 AUTH_FORBIDDEN`: rol insuficiente.
+- `400 BAD_REQUEST`: formato invalido, `cantidad` 0 o campo no editable. Para dejar el bache en 0 usar `DELETE`.
+- `403 AUTH_FORBIDDEN`, `404 SIEMBRA_NOT_FOUND`.
+- `409 SIEMBRA_HAS_TRASPLANTADAS` / `SIEMBRA_HAS_DESCARTADAS`: se quiso cambiar fechas o lotes de un bache parcial. `details` trae `{ trasplantadas, descartadas }`.
+- `409 SIEMBRA_BANDEJAS_MIXTAS`: el bache se cargo con mas de una combinacion de lotes.
+- `409 SIEMBRA_SIN_BANDEJAS_DISPONIBLES`.
+- `422 SIEMBRA_FECHA_INVALIDA` / `SIEMBRA_FECHA_ENTRADA_INVALIDA`: `message` dice que fecha choca con cual.
+- `404 NOT_FOUND`, `422 LOTE_TIPO_INCORRECTO`, `LOTE_ESTABLECIMIENTO_MISMATCH`, `LOTE_CONSUMIDO`, `LOTE_INACTIVO`: el lote nuevo no se puede usar.
 
-### 10.5. Eliminar siembra
+### 10.5. Eliminar siembra (bache)
 
 ```http
 DELETE /siembras/:id
 ```
 
-Roles:
+Rol: `admin_global`. Sin body.
 
-- `admin_global`
-
-Path params:
-
-| Param | Tipo | Requerido | Descripcion |
-| --- | --- | --- | --- |
-| `id` | uuid | Si | ID de la siembra |
-
-Ejemplo:
-
-```http
-DELETE /siembras/b6a87174-056c-4d2a-b1fd-46a93d7a9763
-```
+- Si no se trasplanto ni descarto nada, elimina el bache entero.
+- **Si es parcial, elimina solo las bandejas que quedan sin trasplantar.** La siembra sigue existiendo con las trasplantadas y descartadas. Antes este caso respondia `409`.
+- Si no queda ninguna sin trasplantar, responde `409` y no cambia nada.
 
 Respuesta `200`:
 
@@ -862,39 +832,22 @@ Respuesta `200`:
 {
   "ok": true,
   "data": {
-    "deleted": true
+    "deleted": false,
+    "bandejas_eliminadas": 33,
+    "bandejas_conservadas": 84
   }
 }
 ```
 
-Notas:
+`deleted` es `true` solo cuando se elimino el bache entero; en ese caso `GET /siembras/:id` pasa a dar `404`.
 
-- Hace soft delete de la siembra.
-- Tambien hace soft delete de sus bandejas asociadas.
-- Si la siembra tiene una o mas bandejas con estado `trasplantada`, no permite eliminar.
-- Se registra auditoria con accion `siembra_deleted`.
-
-Error por bandejas trasplantadas:
-
-```json
-{
-  "ok": false,
-  "requestId": "uuid",
-  "statusCode": 409,
-  "error": {
-    "code": "SIEMBRA_HAS_TRASPLANTADAS",
-    "message": "No se puede eliminar una siembra con bandejas trasplantadas"
-  },
-  "timestamp": "2026-06-04T22:00:00.000Z",
-  "path": "/siembras/b6a87174-056c-4d2a-b1fd-46a93d7a9763"
-}
-```
+Las aplicaciones quimicas quedan en el historial. En `targets.seedings[].trays[]` cada bandeja trae ahora `eliminada: boolean`. **Al editar una aplicacion, no reenviar las bandejas con `eliminada: true`:** el backend responde `422`.
 
 Errores comunes:
 
-- `404 SIEMBRA_NOT_FOUND`: siembra inexistente o fuera del tenant.
-- `409 SIEMBRA_HAS_TRASPLANTADAS`: tiene bandejas trasplantadas.
 - `403 AUTH_FORBIDDEN`: no es `admin_global`.
+- `404 SIEMBRA_NOT_FOUND`.
+- `409 SIEMBRA_HAS_TRASPLANTADAS` / `SIEMBRA_HAS_DESCARTADAS`: no queda nada para eliminar.
 
 ### 10.6. Ingresar bandejas a nursery
 
@@ -983,7 +936,7 @@ Respuesta `201` (es un `POST` sin `@HttpCode`, asi que Nest responde `201`, no `
 Notas:
 
 - Transiciona **todas** las bandejas de la siembra que esten en `cooling_period` a `en_nursery` en una sola operacion (accion en bloque, no bandeja por bandeja).
-- Bandejas ya en `en_nursery` o `trasplantada` no se ven afectadas por una segunda llamada. **No hay forma de re-fechar una bandeja ya movida.**
+- Bandejas ya en `en_nursery` o `trasplantada` no se ven afectadas por una segunda llamada. Para corregir la fecha de las que ya entraron, usar `PATCH /siembras/:id` con `fecha_entrada_nursery`.
 - Todas las bandejas movidas en una misma llamada reciben exactamente el mismo `fecha_entrada_nursery`.
 - Devuelve la siembra completa con sus bandejas actualizadas (mismo shape que `GET /siembras/:id`). Ningun campo de lectura cambia.
 - Se registra auditoria con accion `siembra_ingreso_nursery`. La fecha informada viaja en el log estructurado (`admin_audit`); en la fila de `audit_logs` el campo `extra` queda `null` por una limitacion preexistente del redactor de auditoria, comun a todas las acciones admin del proyecto.
@@ -1223,17 +1176,16 @@ Errores comunes:
 
 ### Flujo de edicion de siembra
 
-1. Permitir editar solo `observaciones`.
-2. Enviar `PATCH /siembras/:id`.
-3. No enviar `fecha`, `establecimiento_id`, `usuario_id` ni `bandejas`.
-4. Si responde `SIEMBRA_FIELD_IMMUTABLE`, corregir el body enviado por frontend.
+1. Cargar `GET /siembras/:id` y contar las bandejas `cooling_period` y `en_nursery`: ese es el valor inicial de `cantidad`.
+2. Si hay bandejas `trasplantada` o `descartada`, deshabilitar fechas y lotes.
+3. Enviar `PATCH /siembras/:id` solo con los campos que cambiaron.
+4. Refrescar con la respuesta. Ante un error, mostrar `error.message`.
 
 ### Flujo de eliminacion de siembra
 
-1. Mostrar confirmacion.
+1. Pedir confirmacion diciendo que se va a eliminar. Bache entero: "Se eliminan las 117 bandejas". Parcial: "Se eliminan las 33 bandejas que quedan en nursery; las 84 trasplantadas se conservan".
 2. Enviar `DELETE /siembras/:id`.
-3. Si responde `200`, refrescar listado.
-4. Si responde `409 SIEMBRA_HAS_TRASPLANTADAS`, informar que no se puede eliminar porque tiene bandejas trasplantadas.
+3. Si `deleted` es `true`, volver al listado. Si es `false`, refrescar el detalle.
 
 ### Flujo de listado de bandejas
 
@@ -1246,14 +1198,14 @@ Errores comunes:
 
 - Mostrar crear siembra solo para `operario`, `supervisor` o `admin_global`.
 - Mostrar boton "ingresar a nursery" solo para `operario`, `supervisor` o `admin_global`, y solo cuando la siembra tenga bandejas en `cooling_period`.
-- Mostrar editar observaciones solo para `supervisor` o `admin_global`.
+- Mostrar editar siembra solo para `supervisor` o `admin_global`.
 - Mostrar eliminar siembra solo para `admin_global`.
 - En formulario de siembra, separar claramente lote de semilla y lote de sustrato.
 - El selector de semilla debe consultar/mostrar solo lotes `tipo=semilla`.
 - El selector de sustrato debe consultar/mostrar solo lotes `tipo=sustrato`.
 - En bandejas, `estado` no tiene default: sin filtro vienen todas menos las `descartada`. Para la pantalla de nursery hay que mandar `estado=en_nursery` explicito (ver "BREAKING: `estado` ya no tiene default `en_nursery`").
 - En el detalle de siembra, mostrar visualmente el estado de las bandejas (`cooling_period` / `en_nursery` / `trasplantada`) para que el operario sepa cuando puede ingresar a nursery o trasplantar.
-- Mostrar mensajes especificos para `LOTE_TIPO_INCORRECTO`, `LOTE_ESTABLECIMIENTO_MISMATCH`, `SIEMBRA_FIELD_IMMUTABLE`, `SIEMBRA_HAS_TRASPLANTADAS` y `SIEMBRA_SIN_BANDEJAS_EN_COOLING`.
+- Mostrar mensajes especificos para `LOTE_TIPO_INCORRECTO`, `LOTE_ESTABLECIMIENTO_MISMATCH`, `SIEMBRA_HAS_TRASPLANTADAS`, `SIEMBRA_BANDEJAS_MIXTAS` y `SIEMBRA_SIN_BANDEJAS_EN_COOLING`.
 - Despues de crear una siembra, usar la respuesta para capturar los IDs de bandejas sin hacer otro request inmediato.
 
 ## 14. Ejemplos con fetch
@@ -1329,13 +1281,14 @@ const response = await apiFetch(`/siembras/${siembraId}`);
 const siembraConBandejas = response.data;
 ```
 
-### Actualizar observaciones
+### Editar siembra
 
 ```ts
 const response = await apiFetch(`/siembras/${siembraId}`, {
   method: "PATCH",
   body: JSON.stringify({
-    observaciones: "Observaciones actualizadas"
+    fecha: "2026-09-03",
+    cantidad: 110
   })
 });
 
@@ -1345,9 +1298,10 @@ const siembraActualizada = response.data;
 ### Eliminar siembra
 
 ```ts
-await apiFetch(`/siembras/${siembraId}`, {
+const { data } = await apiFetch(`/siembras/${siembraId}`, {
   method: "DELETE"
 });
+// data.deleted === false: era parcial, quedaron data.bandejas_conservadas
 ```
 
 ### Ingresar bandejas a nursery
@@ -1391,8 +1345,9 @@ const bandeja = response.data;
 - El selector de semilla solo permite lotes `semilla`.
 - El selector de sustrato solo permite lotes `sustrato`.
 - `fecha` se envia como `YYYY-MM-DD`.
-- PATCH de siembra solo envia `observaciones`.
-- La UI maneja `SIEMBRA_FIELD_IMMUTABLE`.
+- PATCH de siembra envia solo los campos que cambiaron.
+- La confirmacion de borrado distingue bache entero de bache parcial.
+- Al editar una aplicacion no se reenvian bandejas con `eliminada: true`.
 - La UI maneja `LOTE_TIPO_INCORRECTO`.
 - La UI maneja `LOTE_ESTABLECIMIENTO_MISMATCH`.
 - La UI maneja `SIEMBRA_HAS_TRASPLANTADAS`.
@@ -1401,6 +1356,6 @@ const bandeja = response.data;
 - La UI distingue bandejas `cooling_period` de `en_nursery` y solo permite trasplante o aplicaciones de nursery sobre bandejas `en_nursery`.
 - Crear siembra se muestra solo para `operario`, `supervisor` o `admin_global`.
 - Ingresar a nursery se muestra solo para `operario`, `supervisor` o `admin_global`.
-- Editar observaciones se muestra solo para `supervisor` o `admin_global`.
+- Editar siembra se muestra solo para `supervisor` o `admin_global`.
 - Eliminar siembra se muestra solo para `admin_global`.
 

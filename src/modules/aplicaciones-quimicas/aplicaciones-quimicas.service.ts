@@ -1926,6 +1926,9 @@ export class AplicacionesQuimicasService {
 
     const rows = await this.bandejaRepo
       .createQueryBuilder('aqb')
+      // El historial conserva los baches eliminados: sin esto TypeORM los
+      // descarta del join y la aplicación queda sin siembra, producto ni lotes.
+      .withDeleted()
       .select('aqb.aplicacion_id', 'aplicacion_id')
       .addSelect('b.siembra_id', 'siembra_id')
       .addSelect('s.created_at', 'siembra_created_at')
@@ -2039,9 +2042,13 @@ export class AplicacionesQuimicasService {
   ): Promise<{ targets: NurseryTargets; bandejaIds: string[] }> {
     const rows = await this.bandejaRepo
       .createQueryBuilder('aqb')
+      // El historial conserva los baches eliminados: sin esto TypeORM los
+      // descarta del join y la aplicación queda sin siembra, producto ni lotes.
+      .withDeleted()
       .select('aqb.bandeja_id', 'bandeja_id')
       .addSelect('b.codigo', 'bandeja_codigo')
       .addSelect('b.estado', 'bandeja_estado')
+      .addSelect('b.deleted_at IS NOT NULL', 'bandeja_eliminada')
       .addSelect('b.siembra_id', 'siembra_id')
       .addSelect('s.created_at', 'siembra_created_at')
       .addSelect('ls.id', 'lote_semilla_id')
@@ -2109,6 +2116,7 @@ export class AplicacionesQuimicasService {
             id: r.bandeja_id,
             codigo: r.bandeja_codigo,
             estado: r.bandeja_estado,
+            eliminada: r.bandeja_eliminada,
           })),
         };
       },

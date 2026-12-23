@@ -155,6 +155,7 @@ describe('SiembraService.createSiembra — guards de disponibilidad de lotes', (
       lotesService as any,
       estService as any,
       tenancy as any,
+      { writeInTransaction: jest.fn() } as any,
     );
   });
 
