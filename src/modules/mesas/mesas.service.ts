@@ -19,6 +19,11 @@ import { CreateMesaDto } from './dto/create-mesa.dto';
 import { UpdateMesaDto } from './dto/update-mesa.dto';
 import { QueryMesasDto } from './dto/query-mesas.dto';
 import { QueryHistorialDto } from './dto/query-historial.dto';
+import {
+  calcularDiasDesdeTrasplante,
+  OBSERVACION_CARGA_INICIAL,
+  tieneTrasplanteVigente,
+} from './utils/dias-desde-trasplante.util';
 
 export const AUDIT = {
   CREATED: 'mesa_created',
@@ -30,6 +35,10 @@ export const AUDIT = {
 export interface MesaWithTunel extends Mesa {
   tunel?: { nombre: string; capacidad_maxima: number };
 }
+
+export type ConDiasDesdeTrasplante<T extends Mesa> = T & {
+  dias_desde_trasplante: number | null;
+};
 
 interface AuditReq {
   requestId: string;
@@ -229,6 +238,49 @@ export class MesasService {
 
     const [items, total] = await qb.getManyAndCount();
     return { items, total };
+  }
+
+  /**
+   * Agrega dias_desde_trasplante a cada mesa. Se calcula al responder y no se
+   * persiste, porque cambia todos los días. Es null si la mesa no tiene un
+   * trasplante vigente, o si el último es el de la carga inicial (su fecha no
+   * es la real).
+   */
+  async conDiasDesdeTrasplante<T extends Mesa>(
+    mesas: T[],
+    tenantId: string,
+  ): Promise<ConDiasDesdeTrasplante<T>[]> {
+    const vigentes = mesas.filter(tieneTrasplanteVigente).map((m) => m.id);
+    const cargaInicial = await this.mesasEnCargaInicial(vigentes, tenantId);
+    const ahora = new Date();
+
+    return mesas.map((m) => ({
+      ...m,
+      dias_desde_trasplante:
+        tieneTrasplanteVigente(m) && !cargaInicial.has(m.id)
+          ? calcularDiasDesdeTrasplante(m.fecha_ultimo_trasplante!, ahora)
+          : null,
+    }));
+  }
+
+  /** De las mesas dadas, las que tienen como último trasplante el de la carga inicial. */
+  private async mesasEnCargaInicial(
+    mesaIds: string[],
+    tenantId: string,
+  ): Promise<Set<string>> {
+    if (!mesaIds.length) return new Set();
+    const rows = await this.dataSource.query<{ mesa_id: string }[]>(
+      `SELECT u.mesa_id
+         FROM (SELECT DISTINCT ON (h.mesa_id)
+                      h.mesa_id, h.detalle->>'observaciones' AS observaciones
+                 FROM historial_mesa h
+                WHERE h.mesa_id = ANY($1::uuid[]) AND h.tenant_id = $2
+                  AND h.tipo_evento = 'trasplante'
+                ORDER BY h.mesa_id, h.fecha_hora DESC) u
+        WHERE starts_with(u.observaciones, $3)`,
+      [mesaIds, tenantId, OBSERVACION_CARGA_INICIAL],
+    );
+    return new Set(rows.map((r) => r.mesa_id));
   }
 
   async updateMesa(id: string, dto: UpdateMesaDto, tenantId: string): Promise<Mesa> {
