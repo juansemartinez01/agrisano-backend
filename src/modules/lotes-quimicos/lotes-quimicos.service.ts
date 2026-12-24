@@ -60,7 +60,12 @@ export class LotesQuimicosService extends BaseCrudTenantService<LoteQuimico> {
       {
         searchColumns: ['numero_lote'],
         filterAllowed: ['quimico_id', 'establecimiento_id'],
-        sortAllowed: ['numero_lote', 'fecha_vencimiento', 'created_at'],
+        sortAllowed: [
+          'numero_lote',
+          'fecha_vencimiento',
+          'fecha_compra',
+          'created_at',
+        ],
         sortFallback: { by: 'created_at', order: 'DESC' },
         strictTenant: true,
         customizeQb:
@@ -117,6 +122,7 @@ export class LotesQuimicosService extends BaseCrudTenantService<LoteQuimico> {
         cantidad_actual: dto.cantidad_inicial,
         dom: dto.dom ?? null,
         fecha_vencimiento: dto.fecha_vencimiento ?? null,
+        fecha_compra: dto.fecha_compra ?? null,
       },
       { strictTenant: true },
     );

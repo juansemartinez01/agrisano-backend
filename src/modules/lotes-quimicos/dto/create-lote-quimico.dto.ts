@@ -7,6 +7,7 @@ import {
   IsDateString,
 } from 'class-validator';
 import { IsCantidadStock } from 'src/common/validators/cantidad-stock.validator';
+import { IsFechaNoFutura } from 'src/common/validators/fecha-no-futura.validator';
 
 export class CreateLoteQuimicoDto {
   @IsUUID()
@@ -30,4 +31,10 @@ export class CreateLoteQuimicoDto {
   @IsOptional()
   @IsDateString()
   fecha_vencimiento?: string;
+
+  // Opcional solo hasta que el front la mande siempre: después, sacar
+  // @IsOptional para que sea obligatoria (pedido de QA del cliente).
+  @IsOptional()
+  @IsFechaNoFutura()
+  fecha_compra?: string;
 }

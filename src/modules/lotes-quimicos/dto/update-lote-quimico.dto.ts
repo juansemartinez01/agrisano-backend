@@ -1,4 +1,13 @@
-import { IsOptional, IsString, IsNotEmpty, MaxLength, IsUUID, IsDateString } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  IsNotEmpty,
+  MaxLength,
+  IsUUID,
+  IsDateString,
+  ValidateIf,
+} from 'class-validator';
+import { IsFechaNoFutura } from 'src/common/validators/fecha-no-futura.validator';
 
 export class UpdateLoteQuimicoDto {
   @IsOptional()
@@ -18,4 +27,9 @@ export class UpdateLoteQuimicoDto {
   @IsOptional()
   @IsDateString()
   fecha_vencimiento?: string;
+
+  // No @IsOptional: dejaría pasar null y borraría la fecha.
+  @ValidateIf((_, v) => v !== undefined)
+  @IsFechaNoFutura()
+  fecha_compra?: string;
 }
