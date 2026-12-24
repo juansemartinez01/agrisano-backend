@@ -26,4 +26,7 @@ export class LoteQuimico extends BaseEntity {
 
   @Column({ type: 'date', nullable: true })
   fecha_vencimiento!: string | null;
+
+  @Column({ type: 'date', nullable: true })
+  fecha_compra!: string | null;
 }

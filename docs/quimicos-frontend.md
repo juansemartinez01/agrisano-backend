@@ -388,6 +388,7 @@ type LoteQuimico = {
   cantidad_actual: string | number;
   dom: string | null;                 // fecha de fabricacion/origen, "YYYY-MM-DD"
   fecha_vencimiento: string | null;   // "YYYY-MM-DD"
+  fecha_compra: string | null;        // "YYYY-MM-DD"; null en lotes sin fecha de compra cargada
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -408,6 +409,7 @@ Ejemplo:
   "cantidad_actual": "6.500000",
   "dom": "2026-01-15",
   "fecha_vencimiento": "2027-01-15",
+  "fecha_compra": "2026-06-01",
   "created_at": "2026-06-04T19:03:01.913Z",
   "updated_at": "2026-06-04T19:03:01.913Z",
   "deleted_at": null
@@ -1238,7 +1240,7 @@ Query params:
 | `quimico_id` | uuid | No | - | Filtra por quimico |
 | `establecimiento_id` | uuid | No | - | Filtra por establecimiento |
 | `con_stock` | boolean | No | - | Si es `true`, solo lotes con `cantidad_actual > 0` |
-| `sortBy` | string | No | `created_at` | `numero_lote`, `fecha_vencimiento` o `created_at` |
+| `sortBy` | string | No | `created_at` | `numero_lote`, `fecha_vencimiento`, `fecha_compra` o `created_at`. Los lotes sin `fecha_compra` van al final con `ASC` y al principio con `DESC` |
 | `sortOrder` | string | No | `DESC` | `ASC` o `DESC` |
 
 Respuesta `200`: paginada, con objetos `LoteQuimico` (seccion 8).
@@ -1276,7 +1278,8 @@ Body:
   "numero_lote": "LQ-2026-001",
   "cantidad_inicial": 10,
   "dom": "2026-01-15",
-  "fecha_vencimiento": "2027-01-15"
+  "fecha_vencimiento": "2027-01-15",
+  "fecha_compra": "2026-06-01"
 }
 ```
 
@@ -1290,6 +1293,7 @@ Campos:
 | `cantidad_inicial` | number | Si | Mayor a `0`, **hasta 6 decimales** (minimo `0.000001`), maximo `9999999.999999`. Mas de 6 decimales responde `400` |
 | `dom` | date | No | Formato `YYYY-MM-DD` |
 | `fecha_vencimiento` | date | No | Formato `YYYY-MM-DD` |
+| `fecha_compra` | date | **No por ahora** (va a ser obligatoria) | Formato `YYYY-MM-DD` sin hora, no posterior a hoy en Australia/Sydney. Si no cumple responde `400 BAD_REQUEST` |
 
 Reglas de negocio:
 
@@ -1315,7 +1319,9 @@ PATCH /lotes-quimicos/:id
 
 Roles: `supervisor`, `admin_global`.
 
-Solo se permiten estos campos en el body: `numero_lote`, `proveedor_id`, `dom`, `fecha_vencimiento`. Cualquier otro campo (incluida `cantidad_actual`) responde `400 LOTE_QUIMICO_FIELD_IMMUTABLE` con el mensaje `"Solo se pueden modificar numero_lote, proveedor_id, dom y fecha_vencimiento"`.
+Solo se permiten estos campos en el body: `numero_lote`, `proveedor_id`, `dom`, `fecha_vencimiento`, `fecha_compra`. Cualquier otro campo (incluida `cantidad_actual`) responde `400 LOTE_QUIMICO_FIELD_IMMUTABLE` con el mensaje `"Solo se pueden modificar numero_lote, proveedor_id, dom, fecha_vencimiento y fecha_compra"`.
+
+`fecha_compra` se puede completar o corregir con la misma validacion que al crear, pero no borrar: mandar `null` responde `400`. Si no cambia, no enviarla.
 
 Si se cambia `proveedor_id`, se revalida contra el establecimiento del lote (`422 PROVEEDOR_ESTABLECIMIENTO_MISMATCH` si no coincide). Si se cambia `numero_lote`, se revalida unicidad (`409 LOTE_QUIMICO_NUMERO_DUPLICADO`).
 

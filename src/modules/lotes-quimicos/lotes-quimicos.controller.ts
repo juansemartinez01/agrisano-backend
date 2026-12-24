@@ -108,7 +108,13 @@ export class LotesQuimicosController {
     @Body() dto: UpdateLoteQuimicoDto,
     @Req() req: AuthRequest,
   ) {
-    const ALLOWED = new Set(['numero_lote', 'proveedor_id', 'dom', 'fecha_vencimiento']);
+    const ALLOWED = new Set([
+      'numero_lote',
+      'proveedor_id',
+      'dom',
+      'fecha_vencimiento',
+      'fecha_compra',
+    ]);
     if (
       Object.keys((req.body as Record<string, unknown>) ?? {}).some(
         (k) => !ALLOWED.has(k),
@@ -116,7 +122,8 @@ export class LotesQuimicosController {
     ) {
       throw new AppError({
         code: ErrorCodes.LOTE_QUIMICO_FIELD_IMMUTABLE,
-        message: 'Solo se pueden modificar numero_lote, proveedor_id, dom y fecha_vencimiento',
+        message:
+          'Solo se pueden modificar numero_lote, proveedor_id, dom, fecha_vencimiento y fecha_compra',
         status: 400,
       });
     }
